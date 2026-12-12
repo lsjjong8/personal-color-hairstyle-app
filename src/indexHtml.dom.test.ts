@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { describe, expect, test } from 'vitest'
+import indexHtml from '../index.html?raw'
+import ogImageDataUrl from '../public/og-image.png?inline'
+import sitemapXml from '../public/sitemap.xml?raw'
+import { UI_TEXT } from './i18n/uiText'
+
+/**
+ * 검색엔진·공유 미리보기가 읽는 `index.html` 검사.
+ *
+ * 이 파일의 값은 화면 코드가 쓰지 않아 다른 테스트가 보지 않는다.
+ * 같은 사실(주소·설명·문구)이 여러 자리에 손으로 적혀 있으므로,
+ * 한 곳만 고치면 서로 다른 말을 하게 된다 — 그 어긋남을 여기서 잡는다.
+ */
+
+// 앱 코드의 타입 설정에 node 타입이 없으므로 fs 대신 Vite의 ?raw·glob로 읽는다.
+const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
+const publicFiles = Object.keys(import.meta.glob('../public/*'))
+const t = UI_TEXT.ko
+
+function meta(selector: string): string {
+  return doc.querySelector(selector)?.getAttribute('content') ?? ''
+}
+
+const canonical = doc.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? ''
+
+describe('주소가 한 곳을 가리킨다', () => {
+  test('대표 주소·공유 주소·사이트 지도 주소가 같다', () => {
+    expect(canonical).toMatch(/^https:\/\//)
+    expect(meta('meta[property="og:url"]')).toBe(canonical)
+    expect(sitemapXml).toContain(`<loc>${canonical}</loc>`)
+  })
+})
+
+describe('공유 미리보기 그림', () => {
+  test('og:image가 대표 주소 아래의 실제 파일을 가리킨다', () => {
+    const image = meta('meta[property="og:image"]')
+
+    expect(image.startsWith(canonical)).toBe(true)
+    expect(publicFiles).toContain(`../public/${image.slice(canonical.length)}`)
+  })
+
+  test('메타에 적은 크기가 그림 파일의 실제 크기와 같다', () => {
+    // PNG 머리의 IHDR: 16~19바이트가 너비, 20~23바이트가 높이(빅엔디언)
+    const bytes = Uint8Array.from(atob(ogImageDataUrl.split(',')[1] ?? ''), (c) =>
+      c.charCodeAt(0),
+    )
+    const view = new DataView(bytes.buffer)
+
+    expect(meta('meta[property="og:image:width"]')).toBe(String(view.getUint32(16)))
+    expect(meta('meta[property="og:image:height"]')).toBe(String(view.getUint32(20)))
+  })
+
+  test('큰 그림 카드로 알리고 그림 설명이 있다', () => {
+    expect(meta('meta[name="twitter:card"]')).toBe('summary_large_image')
+    expect(meta('meta[property="og:image:alt"]')).not.toBe('')
+  })
+})
+
+describe('구조화 데이터', () => {
+  const blocks = doc.querySelectorAll('script[type="application/ld+json"]')
+
+  test('한 덩어리이고 JSON으로 읽힌다', () => {
+    expect(blocks).toHaveLength(1)
+    expect(() => JSON.parse(blocks[0]?.textContent ?? '')).not.toThrow()
+  })
+
+  test('이름·주소·설명·그림이 메타 태그와 같다', () => {
+    const data = JSON.parse(blocks[0]?.textContent ?? '{}')
+
+    expect(data['@type']).toBe('WebApplication')
+    expect(data.name).toBe(t.documentTitle)
+    expect(data.url).toBe(canonical)
+    expect(data.description).toBe(meta('meta[name="description"]'))
+    expect(data.image).toBe(meta('meta[property="og:image"]'))
+  })
+})
+
+/**
+ * 자바스크립트를 실행하지 않는 수집기도 읽을 수 있게 `#root` 안에
+ * 진입 화면 문구를 미리 적어 둔다. React가 처음 그릴 때 이 내용을 갈아 끼운다.
+ * 문구는 `UI_TEXT.ko`와 같아야 한다 — 다르면 검색 결과와 실제 화면이 다른 말을 한다.
+ */
+describe('자바스크립트 없이 보이는 진입 문구', () => {
+  const main = doc.querySelector('#root > main.screen')
+
+  test('제목과 안내 문장이 진입 화면과 같다', () => {
+    expect(main?.querySelector('h1')?.textContent).toBe(
+      `${t.landing.titleLine1}${t.landing.titleLine2}`,
+    )
+    expect(main?.querySelector('p.lead')?.textContent).toBe(
+      `${t.landing.lead} ${t.notice.fun}.`,
+    )
+  })
+
+  test('두 고지가 진입 화면과 같다', () => {
+    const notices = main?.querySelectorAll('section.notice') ?? []
+
+    expect(notices).toHaveLength(2)
+    expect(notices[0]?.querySelector('h2')?.textContent).toBe(t.notice.privacy)
+    expect(notices[0]?.querySelector('p')?.textContent).toBe(t.landing.privacyBody)
+    expect(notices[1]?.querySelector('h2')?.textContent).toBe(t.landing.accuracyHeading)
+    expect(notices[1]?.querySelector('p')?.textContent).toBe(t.landing.accuracyBody)
+  })
+
+  test('누를 수 없는 단추는 두지 않는다', () => {
+    expect(main?.querySelector('button')).toBeNull()
+  })
+})

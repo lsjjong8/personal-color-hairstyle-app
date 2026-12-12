@@ -12,10 +12,51 @@
     <meta property="og:title" content="퍼스널 컬러 · 헤어스타일 제안 — 사진 한 장 무료 자가진단" />
     <meta property="og:description" content="사진 한 장으로 퍼스널 컬러 12타입과 어울리는 염색 색상·컷 방향을 제안합니다. 가입 없이 무료, 사진은 기기를 떠나지 않습니다." />
     <meta property="og:url" content="https://lsjjong8.github.io/personal-color-hairstyle-app/" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://lsjjong8.github.io/personal-color-hairstyle-app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="퍼스널 컬러 12타입의 대표 색 원 12개와 앱 이름 · 소개 문구" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "퍼스널 컬러 · 헤어스타일 제안",
+        "url": "https://lsjjong8.github.io/personal-color-hairstyle-app/",
+        "description": "사진 한 장으로 12타입 퍼스널 컬러와 얼굴형을 살펴보고 어울리는 색 팔레트·염색 색상·컷 방향을 제안합니다. 설치·가입 없이 무료이고, 사진은 브라우저 안에서만 처리돼 서버로 보내지지 않습니다.",
+        "image": "https://lsjjong8.github.io/personal-color-hairstyle-app/og-image.png",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript",
+        "inLanguage": ["ko", "en"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!--
+      자바스크립트를 실행하지 않는 검색 수집기도 읽을 수 있게 진입 화면 문구를 미리 적어 둔다.
+      React가 처음 그릴 때 이 내용을 갈아 끼운다. 문구는 src/i18n/uiText.ts(ko)와 같아야 하며
+      src/indexHtml.dom.test.ts가 그것을 검사한다.
+      알고 있는 한계: 언어는 자바스크립트가 돈 뒤에 정해지므로(useLocale) 영어 사용자도
+      번들이 실행되기 전 잠깐은 이 한국어 문구를 본다.
+    -->
+    <div id="root">
+      <main class="screen">
+        <h1>사진으로 보는<br />퍼스널 컬러 · 헤어스타일</h1>
+        <p class="lead">얼굴 사진 한 장으로 어울리는 색과 머리 스타일을 제안합니다. 진단이 아닌 재미로 보는 제안입니다.</p>
+        <section class="notice" aria-labelledby="privacy-heading">
+          <h2 id="privacy-heading">사진은 기기를 떠나지 않습니다</h2>
+          <p>분석은 전부 이 브라우저 안에서 이뤄집니다. 사진이 서버로 전송되거나 저장되는 일이 없습니다.</p>
+        </section>
+        <section class="notice" aria-labelledby="accuracy-heading">
+          <h2 id="accuracy-heading">결과는 조명에 따라 달라집니다</h2>
+          <p>같은 사람도 조명이 바뀌면 다른 결과가 나옵니다. 전문 진단사끼리도 결과가 갈리는 분야입니다. 창가의 자연광에서 찍으면 좀 더 안정적입니다.</p>
+        </section>
+        <noscript><p>이 앱은 자바스크립트를 켜야 쓸 수 있습니다.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
