@@ -32,6 +32,19 @@ describe('주소가 한 곳을 가리킨다', () => {
   })
 })
 
+/**
+ * 앱은 스스로 「진단이 아닌 재미로 보는 제안」이라고 밝힌다(t.notice.fun).
+ * 공유 제목이 「자가진단」처럼 진단을 내세우면 그 고지와 어긋난다 — 2026-12-13에 실제로 그랬다.
+ */
+describe('공유 제목', () => {
+  test('앱 이름으로 시작하고 진단을 내세우지 않는다', () => {
+    const title = meta('meta[property="og:title"]')
+
+    expect(title.startsWith(t.documentTitle)).toBe(true)
+    expect(title).not.toContain('진단')
+  })
+})
+
 describe('공유 미리보기 그림', () => {
   test('og:image가 대표 주소 아래의 실제 파일을 가리킨다', () => {
     const image = meta('meta[property="og:image"]')
