@@ -34,7 +34,14 @@ export function useAnalysis() {
       requestId.current = id
       setState({ status: 'running' })
 
-      const result = await analyzePhoto(source, image)
+      let result: Awaited<ReturnType<typeof analyzePhoto>>
+      try {
+        result = await analyzePhoto(source, image)
+      } catch {
+        // 코어가 예상하지 못한 예외를 던지면 상태가 running에 머물러 「분석 중」만 남는다.
+        // 새 문구를 만들지 않고 「분석 준비에 실패」 사유로 알린다.
+        result = { ok: false, reason: 'model-load-failed' }
+      }
 
       // 그사이 새 분석이 시작됐거나 초기화됐다면 이 결과는 버린다
       if (id !== requestId.current) {

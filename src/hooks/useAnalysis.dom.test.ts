@@ -98,6 +98,44 @@ describe('상태 전이', () => {
 
     expect(result.current.state).toEqual({ status: 'failed', reason })
   })
+
+  test('코어가 예외를 던져도 「분석 중」에 머물지 않고 실패로 끝난다', async () => {
+    // 예외가 새면 상태가 running에서 바뀌지 않아 화면에 「분석 중」만 남는다
+    analyzePhoto.mockRejectedValue(new Error('예상하지 못한 오류'))
+
+    const { result } = renderHook(() => useAnalysis())
+
+    await act(async () => {
+      await result.current.run(source, image)
+    })
+
+    expect(result.current.state).toEqual({ status: 'failed', reason: 'model-load-failed' })
+  })
+
+  test('늦게 예외로 끝난 옛 분석은 새 분석의 결과를 덮지 않는다', async () => {
+    // 예외 경로도 요청 번호를 대조해야 한다 — catch에서 바로 상태를 바꾸면 남의 실패가 내 결과를 덮는다
+    let rejectFirst!: (error: Error) => void
+    const first = new Promise<AnalysisResult>((_resolve, reject) => {
+      rejectFirst = reject
+    })
+    analyzePhoto.mockReturnValueOnce(first).mockResolvedValueOnce(success('여름 쿨'))
+
+    const { result } = renderHook(() => useAnalysis())
+
+    let firstRun!: Promise<void>
+    act(() => {
+      firstRun = result.current.run(source, image)
+    })
+    await act(async () => {
+      await result.current.run(source, image)
+    })
+    await act(async () => {
+      rejectFirst(new Error('늦은 실패'))
+      await firstRun
+    })
+
+    expect(result.current.state).toEqual({ status: 'done', result: success('여름 쿨') })
+  })
 })
 
 describe('늦게 끝난 분석이 최신 결과를 덮지 않는다', () => {

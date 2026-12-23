@@ -52,7 +52,23 @@ function correctLighting(
   }
 }
 
+/**
+ * 얼굴형 판정이 쓸 수 있는 측정값인가.
+ *
+ * 너비가 0이면 판정이 예외를 던지고, NaN이면 비교가 모두 거짓이 되어 조용히
+ * 「계란형」이 나온다. 둘 다 얼굴을 제대로 잡지 못한 경우라 같은 실패로 돌린다.
+ */
+function hasUsableMetrics(metrics: FaceLandmarkSet['metrics']): boolean {
+  const values = [metrics.faceLength, metrics.cheekboneWidth, metrics.jawWidth, metrics.foreheadWidth]
+
+  return values.every((value) => Number.isFinite(value) && value > 0)
+}
+
 export function analyzeFromFace(image: ImageLike, face: FaceLandmarkSet): AnalysisResult {
+  if (!hasUsableMetrics(face.metrics)) {
+    return { ok: false, reason: 'no-face-detected' }
+  }
+
   const corrected = correctLighting(image, face.neutralRegions)
   const skin = sampleSkinLab(corrected.image, face.skinPoints, face.sampleRadius)
 

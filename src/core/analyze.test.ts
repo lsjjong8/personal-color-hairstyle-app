@@ -65,6 +65,23 @@ describe('analyzeFromFace', () => {
 
     expect(result).toEqual({ ok: false, reason: 'too-few-skin-pixels' })
   })
+
+  /**
+   * 얼굴형 판정은 너비가 0이면 예외를 던지고, NaN이면 비교가 모두 거짓이 되어
+   * 조용히 「계란형」을 낸다. 예외가 새면 화면이 「분석 중」에 머문다.
+   * 그래서 판정 전에 측정값을 걸러 기존 실패 사유로 돌려준다.
+   */
+  test.each([
+    ['광대 너비가 0', { cheekboneWidth: 0 }],
+    ['이마 너비가 0', { foreheadWidth: 0 }],
+    ['얼굴 길이가 NaN', { faceLength: Number.NaN }],
+    ['턱 너비가 무한대', { jawWidth: Number.POSITIVE_INFINITY }],
+  ])('%s이면 예외 없이 얼굴을 찾지 못한 것으로 돌려준다', (_label, patch) => {
+    const image = solidImage(120, 120, { r: 225, g: 180, b: 150 })
+    const broken: FaceLandmarkSet = { ...face, metrics: { ...face.metrics, ...patch } }
+
+    expect(analyzeFromFace(image, broken)).toEqual({ ok: false, reason: 'no-face-detected' })
+  })
 })
 
 /**
