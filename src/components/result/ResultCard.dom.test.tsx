@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
-import { describe, expect, test } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { UI_TEXT } from '../../i18n/uiText'
 import { ResultCard } from './ResultCard'
+import { saveCardPng } from './cardImage'
+
+// 저장 경로는 canvas 렌더와 파일 저장을 부른다 — jsdom에 canvas가 없으므로 둘 다 바꿔 둔다.
+// 이 파일이 확인하는 것은 버튼·문구의 상태 전이뿐이다
+vi.mock('./cardImage', () => ({
+  drawResultCard: vi.fn(),
+  saveCardPng: vi.fn(),
+}))
 
 const t = UI_TEXT.ko
 import type { AnalysisSuccess } from '../../core/types'
@@ -93,5 +101,95 @@ describe('ResultCard 판정 근거', () => {
     // "적용됨"이 곧 "믿을 수 있다"가 아니라는 것이 이 줄의 존재 이유다
     expect(근거값('조명 보정')).toBe('적용됨')
     expect(근거값('잘린 픽셀')).toBe('42%')
+  })
+})
+
+/** 저장 호출을 시험이 직접 풀거나 거절할 수 있게 하는 문 */
+function 문만들기(): { promise: Promise<void>; resolve: () => void; reject: (e: Error) => void } {
+  let resolve!: () => void
+  let reject!: (e: Error) => void
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+
+  return { promise, resolve, reject }
+}
+
+function 저장버튼(): HTMLButtonElement {
+  return screen.getByRole('button', { name: t.result.save }) as HTMLButtonElement
+}
+
+describe('ResultCard 저장 버튼', () => {
+  beforeEach(() => {
+    vi.mocked(saveCardPng).mockReset()
+  })
+
+  const 결과 = result({ applied: true, referenceLuma: 200, clippedRatio: 0 })
+
+  test('저장 중에는 버튼이 비활성이고, 성공하면 다시 활성화되며 경고가 없다', async () => {
+    // 비활성이 없으면 연타로 같은 파일이 여러 번 내려받아진다
+    const 문 = 문만들기()
+    vi.mocked(saveCardPng).mockReturnValue(문.promise)
+    render(<ResultCard locale="ko" t={t} result={결과} />)
+
+    fireEvent.click(저장버튼())
+    await waitFor(() => expect(저장버튼().disabled).toBe(true))
+
+    문.resolve()
+    await waitFor(() => expect(저장버튼().disabled).toBe(false))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('저장이 실패하면 안내 문구를 띄우고 버튼을 되살린다', async () => {
+    // 실패를 삼키면 사용자는 눌렀는데 아무 일도 없는 화면을 본다
+    const 문 = 문만들기()
+    vi.mocked(saveCardPng).mockReturnValue(문.promise)
+    render(<ResultCard locale="ko" t={t} result={결과} />)
+
+    fireEvent.click(저장버튼())
+    문.reject(new Error('PNG 생성 실패'))
+
+    const 경고 = await screen.findByRole('alert')
+    expect(경고.textContent).toBe(t.result.saveFailed)
+    expect(저장버튼().disabled).toBe(false)
+  })
+
+  test('실패 뒤 다시 눌러 성공하면 경고가 사라진다', async () => {
+    // 지우지 않으면 저장에 성공한 뒤에도 실패 문구가 남아 사용자가 헷갈린다
+    const 첫째 = 문만들기()
+    const 둘째 = 문만들기()
+    vi.mocked(saveCardPng).mockReturnValueOnce(첫째.promise).mockReturnValueOnce(둘째.promise)
+    render(<ResultCard locale="ko" t={t} result={결과} />)
+
+    fireEvent.click(저장버튼())
+    첫째.reject(new Error('실패'))
+    await screen.findByRole('alert')
+
+    fireEvent.click(저장버튼())
+    둘째.resolve()
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(저장버튼().disabled).toBe(false)
+  })
+})
+
+describe('ResultCard 중립 언더톤 안내', () => {
+  function 언더톤(undertone: 'warm' | 'cool' | 'neutral'): AnalysisSuccess {
+    const base = result({ applied: true, referenceLuma: 200, clippedRatio: 0 })
+
+    return { ...base, personalColor: { ...base.personalColor, undertone } }
+  }
+
+  test('중립이면 안내가 보이고, 웜·쿨이면 보이지 않는다', () => {
+    // 경계에 걸린 결과임을 알리는 문구다 — 빠지면 애매한 판정이 확정처럼 읽힌다
+    const { unmount } = render(<ResultCard locale="ko" t={t} result={언더톤('neutral')} />)
+    expect(screen.queryByText(t.result.neutralNotice)).not.toBeNull()
+    unmount()
+
+    for (const u of ['warm', 'cool'] as const) {
+      const view = render(<ResultCard locale="ko" t={t} result={언더톤(u)} />)
+      expect(screen.queryByText(t.result.neutralNotice)).toBeNull()
+      view.unmount()
+    }
   })
 })
