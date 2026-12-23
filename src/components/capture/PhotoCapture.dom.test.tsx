@@ -229,6 +229,37 @@ describe('카메라가 막혀도 업로드로 끝까지 간다', () => {
 })
 
 describe('실패가 조용하지 않다', () => {
+  /**
+   * 브라우저는 입력칸의 값이 그대로면 같은 파일을 다시 골라도 change를 내지 않는다.
+   * 그러면 고쳐서 같은 이름으로 다시 저장한 사진을 골라도 아무 반응이 없다.
+   * jsdom은 이 동작을 흉내 내지 않으므로, 파일을 받은 뒤 입력칸 값을 비우는지를 본다.
+   */
+  test('파일을 받은 뒤 입력칸을 비워 같은 파일을 다시 고를 수 있다', async () => {
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        throw new DOMException('The source image could not be decoded.', 'InvalidStateError')
+      }),
+    )
+    renderScreen()
+    const input = filePicker()
+    let value = 'C:\\fakepath\\me.heic'
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => value,
+      set: (next: string) => {
+        value = next
+      },
+    })
+
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'me.heic', { type: 'image/heic' })] },
+    })
+
+    await screen.findByText('사진을 읽지 못했습니다. 다른 파일로 시도해 주세요.')
+    expect(value).toBe('')
+  })
+
   test('브라우저가 고른 파일을 해독하지 못하면 문구를 띄우고 넘기지 않는다', async () => {
     // HEIC를 못 읽는 브라우저나 손상된 파일에서 createImageBitmap은 예외를 던진다
     vi.stubGlobal(
