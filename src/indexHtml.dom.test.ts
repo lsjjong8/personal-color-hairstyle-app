@@ -90,6 +90,46 @@ describe('구조화 데이터', () => {
 })
 
 /**
+ * 사진을 받는 앱이므로 페이지가 다른 출처로 요청을 보내지 못하게 막는다.
+ *
+ * MediaPipe는 모델을 연 지 60초쯤 뒤 `odml.pa.googleapis.com`으로 사용 통계를 보낸다
+ * (2026-12-24 실측, 사진은 실리지 않음). 끄는 설정이 없어 브라우저의 CSP로 막는다.
+ * 이 시험이 보는 것은 정책 문자열이다 — 실제로 막히는지는 빌드본에서 따로 잰다
+ * (docs/external-request-audit-2026-12-24.md).
+ */
+describe('다른 출처로 요청하지 않는다(CSP)', () => {
+  const csp = doc.querySelector('meta[http-equiv="Content-Security-Policy"]')
+  const policy = csp?.getAttribute('content') ?? ''
+  const directive = (name: string) =>
+    policy
+      .split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${name} `)) ?? ''
+
+  test('head의 첫 요소 바로 다음에 있다', () => {
+    // meta CSP는 자기보다 앞에 있는 요소에는 걸리지 않는다
+    expect(doc.head.children[1]).toBe(csp)
+  })
+
+  test("연결과 기본 출처가 'self'뿐이다", () => {
+    expect(directive('connect-src')).toBe("connect-src 'self'")
+    expect(directive('default-src')).toBe("default-src 'self'")
+  })
+
+  test('connect-src가 덮지 않는 폼 제출·base 태그·플러그인을 닫는다', () => {
+    // form-action은 default-src로 대신되지 않는다
+    expect(directive('form-action')).toBe("form-action 'none'")
+    expect(directive('base-uri')).toBe("base-uri 'none'")
+    expect(directive('object-src')).toBe("object-src 'none'")
+  })
+
+  test('어느 지시어에도 외부 출처나 와일드카드가 없다', () => {
+    expect(policy).toContain("'self'")
+    expect(policy).not.toMatch(/https?:|\*|'unsafe-inline'|'unsafe-eval'/)
+  })
+})
+
+/**
  * 자바스크립트를 실행하지 않는 수집기도 읽을 수 있게 `#root` 안에
  * 진입 화면 문구를 미리 적어 둔다. React가 처음 그릴 때 이 내용을 갈아 끼운다.
  * 문구는 `UI_TEXT.ko`와 같아야 한다 — 다르면 검색 결과와 실제 화면이 다른 말을 한다.

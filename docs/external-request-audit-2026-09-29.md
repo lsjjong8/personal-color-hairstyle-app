@@ -1,5 +1,7 @@
 # 외부 요청 실측 — 2026-09-29
 
+> 이 문서의 결론(외부 요청 0건)은 [external-request-audit-2026-12-24.md](external-request-audit-2026-12-24.md)로 대체됨 (2026-12-24). 다시 재니 60초쯤 뒤 MediaPipe 사용 통계 요청 1건이 나갔고, CSP로 막았다.
+
 > 목적: [context.md §5](context.md)와 [ADR-003](adr/003-no-backend-phase1.md)이 근거로 삼는 고지 *"사진은 기기를 떠나지 않습니다"*가 **실행 중에도 참인지**를 관측으로 확인한다.
 > 계기: 배포 번들에 `https://odml.pa.googleapis.com/v1/log` 문자열이 있는 것이 확인됐으나, **실제로 호출되는지는 미확인**이었다.
 
