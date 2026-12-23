@@ -1,6 +1,6 @@
 # 분석 코어 (UI 독립 — ADR-002)
 
-사진 → 판정 결과까지의 순수 로직 모듈. **React 등 UI 프레임워크를 import하지 않는다.**
+사진 → 판정 결과까지의 순수 로직 모듈. **React 등 UI 프레임워크를 import하지 않는다.** 다만 `guide/`의 두 모듈(`toneGuide.ts`, `faceShapeGuide.ts`)은 영문·한글 문구를 위해 `src/i18n/locale`의 `Locale` 타입을 import한다.
 Android TWA·iOS 네이티브 계층 단계에서 재사용하기 위한 경계다.
 
 구성 (PRD Phase 2 완료, 2026-08-16):
@@ -14,4 +14,4 @@ Android TWA·iOS 네이티브 계층 단계에서 재사용하기 위한 경계�
 | `guide/` | 타입별 팔레트·염색 추천, 얼굴형별 컷 제안 (순수 데이터) |
 | `analyze.ts` | 위를 엮는 오케스트레이터. 실패를 예외가 아니라 값으로 돌려준다 |
 
-입출력 계약: 이미지 입력 → 판정 결과 객체(`types.ts`). UI 계층과의 유일한 접점이다.
+입출력 계약: 이미지 입력 → 판정 결과 객체(`types.ts`). UI 계층과의 접점이다(`guide/`가 `Locale` 타입을 import하는 것은 위에 적은 예외다).

@@ -53,7 +53,7 @@ git clone https://github.com/lsjjong8/personal-color-hairstyle-app.git
 cd personal-color-hairstyle-app
 npm install
 npx vitest run      # 테스트
-npx tsc --noEmit    # 타입 검사
+npx tsc -b    # 타입 검사
 npm run build
 ```
 

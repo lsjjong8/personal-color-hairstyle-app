@@ -1,5 +1,7 @@
 # 세션 보고서 — 초기 설계 세션 (2026-08-06 ~ 2026-08-07)
 
+> 이 문서는 2026-08-07 시점의 기록이며 현재 상태가 아니다. 현재 상태는 README와 `docs/adr/`를 본다.
+
 > 용도 두 가지: (1) PO가 PMO에 전달할 완료보고, (2) 다음 세션이 읽고 이어서 작업할 인계 문서.
 > 프로젝트: 사진 기반 퍼스널 컬러·헤어스타일 추천 앱
 > 정본 인계 문서: `pmo/projects/personal-color-hairstyle-app.md`
@@ -30,7 +32,7 @@ PO 확인 하에 로컬 레포 초기화 + 첫 커밋까지 완료함 (이번 �
 ### ■ 산출물·참조
 
 - `personal-color-hairstyle-app/docs/context.md` (신규, 148줄 — 5개 주제 + ADR 안건 부록)
-- 로컬 git 레포 초기화 완료: 첫 커밋 `5d47721`, 브랜치 `main`, 저자 개인 계정(`lsjjong8@naver.com`)
+- 로컬 git 레포 초기화 완료: 첫 커밋 `5d47721`, 브랜치 `main`, 저자 개인 계정
 - 원격 레포·push 없음 (다음 세션 스캐폴딩 단계 몫). 상위 폴더 레포 미접촉 확인함
 - 본 보고서: `personal-color-hairstyle-app/docs/session-report-2026-08-07.md`
 
