@@ -229,6 +229,26 @@ describe('카메라가 막혀도 업로드로 끝까지 간다', () => {
 })
 
 describe('실패가 조용하지 않다', () => {
+  test('브라우저가 고른 파일을 해독하지 못하면 문구를 띄우고 넘기지 않는다', async () => {
+    // HEIC를 못 읽는 브라우저나 손상된 파일에서 createImageBitmap은 예외를 던진다
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        throw new DOMException('The source image could not be decoded.', 'InvalidStateError')
+      }),
+    )
+    const { onCapture } = renderScreen()
+
+    fireEvent.change(filePicker(), {
+      target: { files: [new File(['x'], 'me.heic', { type: 'image/heic' })] },
+    })
+
+    expect(
+      await screen.findByText('사진을 읽지 못했습니다. 다른 파일로 시도해 주세요.'),
+    ).toBeTruthy()
+    expect(onCapture).not.toHaveBeenCalled()
+  })
+
   test('2D 컨텍스트를 못 얻으면 촬영은 문구를 띄우고 넘기지 않는다', async () => {
     const { onCapture } = renderScreen()
 

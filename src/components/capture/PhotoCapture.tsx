@@ -152,7 +152,15 @@ export function PhotoCapture({ onCapture, onBack, t }: PhotoCaptureProps) {
       return
     }
 
-    const bitmap = await createImageBitmap(file)
+    let bitmap: ImageBitmap
+    try {
+      bitmap = await createImageBitmap(file)
+    } catch {
+      // HEIC를 못 읽는 브라우저나 손상된 파일 — 잡지 않으면 아무 문구 없이 멈춘다
+      setCaptureError('readFailed')
+      return
+    }
+
     const photo = drawToCanvas(bitmap, bitmap.width, bitmap.height)
     bitmap.close()
 
