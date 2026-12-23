@@ -5,7 +5,7 @@
 **[바로 써 보기](https://lsjjong8.github.io/personal-color-hairstyle-app/)** — 설치 없이 브라우저에서 동작한다.
 
 - **포지셔닝**: 진단이 아닌 제안 — 재미(엔터테인먼트) 위주 ([ADR-001](docs/adr/001-web-first-platform-order.md))
-- **개인정보**: 사진은 브라우저 안에서만 처리되고 기기를 떠나지 않는다. 서버가 없어 사업자 관점에서 개인정보 "수집" 자체가 발생하지 않는 구조다 ([ADR-003](docs/adr/003-no-backend-phase1.md))
+- **개인정보**: 사진은 브라우저 안에서만 처리되고 기기를 떠나지 않는다. 서버가 없어 사업자 관점에서 개인정보 "수집" 자체가 발생하지 않는 구조다 ([ADR-003](docs/adr/003-no-backend-phase1.md)). 다만 분석 라이브러리 MediaPipe가 사진 아닌 사용 통계를 Google 서버로 보내고 있었고, 2026-12-24부터 페이지의 CSP로 막는다 ([실측](docs/external-request-audit-2026-12-24.md))
 
 ---
 

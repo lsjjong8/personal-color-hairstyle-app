@@ -5,8 +5,9 @@ import type { FaceMetrics, Point } from '../types'
  * MediaPipe 어댑터 — 코어에서 외부 라이브러리에 의존하는 **유일한** 파일이다(ADR-002).
  * 나머지 코어는 이 파일이 뽑아낸 좌표·측정값만 다루므로 순수 함수로 남는다.
  *
- * 모델과 wasm은 같은 출처에서 직접 서빙한다 — 실행 중 외부 요청이 없어야
- * "사진이 기기를 떠나지 않는다"는 고지가 성립한다(context.md §5).
+ * 모델과 wasm은 같은 출처에서 직접 서빙한다(context.md §5). 이것만으로 외부 요청이
+ * 0이 되지는 않는다 — MediaPipe가 스스로 보내는 사용 통계는 index.html의 CSP가 막는다
+ * (docs/external-request-audit-2026-12-24.md).
  */
 
 /** 얼굴 특징점 468개 중 이 앱이 쓰는 지점만 추린 결과 */
