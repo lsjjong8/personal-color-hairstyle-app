@@ -52,7 +52,7 @@
 git clone https://github.com/lsjjong8/personal-color-hairstyle-app.git
 cd personal-color-hairstyle-app
 npm install
-npx vitest run      # 테스트 111건
+npx vitest run      # 테스트
 npx tsc --noEmit    # 타입 검사
 npm run build
 ```
@@ -64,7 +64,7 @@ npm run build
 | 문서 | 내용 |
 |---|---|
 | [docs/context.md](docs/context.md) | 도메인 지식 — 진단 체계·피부톤 추출·추천 변수·마켓 심사·개인정보 |
-| [docs/adr/](docs/adr/) | 결정 기록 7건 — 플랫폼 순서·웹 스택·백엔드 없음·판정 규칙·결과 카드·조명 보정·기준선 재보정 |
+| [docs/adr/](docs/adr/) | 결정 기록 — 플랫폼 순서·웹 스택·백엔드 없음·판정 규칙·결과 카드·조명 보정·기준선 재보정·표시 언어 |
 | [docs/benchmark.md](docs/benchmark.md) | 공개 구현·상용 서비스 대조와 자체 평가 |
 | [docs/sample-collection.md](docs/sample-collection.md) | 표본 수집 양식과 규칙 |
 | [src/core/README.md](src/core/README.md) | 분석 코어 모듈 구성 |
