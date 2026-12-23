@@ -73,6 +73,8 @@ export function PhotoCapture({ onCapture, onBack, t }: PhotoCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const [cameraReady, setCameraReady] = useState(false)
+  // 오류 문구와 따로 둔다 — 뒤이은 파일 읽기 실패가 문구를 바꿔도 빈 미리보기 칸이 되살아나지 않게
+  const [cameraFailed, setCameraFailed] = useState(false)
   const [captureError, setCaptureError] = useState<CaptureError | null>(null)
 
   const stopCamera = useCallback(() => {
@@ -111,6 +113,7 @@ export function PhotoCapture({ onCapture, onBack, t }: PhotoCaptureProps) {
         }
       } catch {
         if (!cancelled) {
+          setCameraFailed(true)
           setCaptureError('cameraFailed')
         }
       }
@@ -167,9 +170,12 @@ export function PhotoCapture({ onCapture, onBack, t }: PhotoCaptureProps) {
       <h1>{t.capture.title}</h1>
       <p className="lead">{t.capture.lead}</p>
 
-      <div className="camera">
-        <video ref={videoRef} playsInline autoPlay muted aria-label={t.capture.previewLabel} />
-      </div>
+      {/* 카메라가 실패하면 빈 칸을 치운다 — 남겨 두면 작은 화면에서 사진 고르기가 화면 밖으로 밀린다 */}
+      {!cameraFailed && (
+        <div className="camera">
+          <video ref={videoRef} playsInline autoPlay muted aria-label={t.capture.previewLabel} />
+        </div>
+      )}
 
       {captureError !== null && <p className="error">{t.capture[captureError]}</p>}
 

@@ -184,6 +184,40 @@ describe('카메라가 막혀도 업로드로 끝까지 간다', () => {
     expect(onCapture.mock.calls[0]?.[0].canvas.width).toBe(720)
   })
 
+  // 빈 미리보기 칸이 남으면 작은 휴대폰(360×640)에서 안내 문구와 「갖고 있는
+  // 사진 고르기」가 화면 밖으로 밀린다(2026-12-24 휴대폰 크기 점검에서 발견)
+  test('열리는 중에는 미리보기 칸이 있다', () => {
+    getUserMedia.mockReturnValue(new Promise(() => {}))
+
+    renderScreen()
+
+    expect(screen.getByLabelText(t.capture.previewLabel)).toBeTruthy()
+  })
+
+  test('거부되면 빈 미리보기 칸을 치운다', async () => {
+    getUserMedia.mockRejectedValue(new DOMException('denied', 'NotAllowedError'))
+
+    renderScreen()
+
+    await screen.findByText(거부)
+    expect(screen.queryByLabelText(t.capture.previewLabel)).toBeNull()
+  })
+
+  test('거부된 뒤 파일 읽기가 실패해도 빈 미리보기 칸이 다시 나오지 않는다', async () => {
+    getUserMedia.mockRejectedValue(new DOMException('denied', 'NotAllowedError'))
+
+    renderScreen()
+
+    await screen.findByText(거부)
+    contextAvailable = false
+    fireEvent.change(filePicker(), {
+      target: { files: [new File(['x'], 'me.jpg', { type: 'image/jpeg' })] },
+    })
+
+    await screen.findByText('사진을 읽지 못했습니다. 다른 파일로 시도해 주세요.')
+    expect(screen.queryByLabelText(t.capture.previewLabel)).toBeNull()
+  })
+
   test('파일을 고르지 않고 창을 닫으면 아무 일도 없다', async () => {
     const { onCapture } = renderScreen()
 
