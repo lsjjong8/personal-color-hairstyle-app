@@ -10,7 +10,7 @@ import type { FaceMetrics, Point } from '../types'
  * (docs/external-request-audit-2026-12-24.md).
  */
 
-/** 얼굴 특징점 468개 중 이 앱이 쓰는 지점만 추린 결과 */
+/** 얼굴 특징점 478개(얼굴 468 + 홍채 10) 중 이 앱이 쓰는 지점만 추린 결과 */
 export interface FaceLandmarkSet {
   /** 피부색을 뽑을 지점 (양 볼 여러 곳) — 픽셀 좌표 */
   skinPoints: Point[]
