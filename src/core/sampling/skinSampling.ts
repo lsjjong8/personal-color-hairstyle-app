@@ -1,16 +1,25 @@
-import { averageLab, srgbToLab } from '../color/lab'
+import { chroma, median, medianLab, srgbToLab } from '../color/lab'
 import type { ImageLike, Lab, Point } from '../types'
 
 /**
  * 피부색 표본 추출.
  *
  * 볼·이마 같은 영역에서 픽셀을 모으되, 반사광(하이라이트)과 그림자가
- * 평균을 끌어당기지 않도록 밝기 기준 상·하위를 잘라낸 뒤 평균을 낸다.
+ * 대표값을 끌어당기지 않도록 세 겹으로 거른다: 지점마다 번들거림(주변보다 밝고
+ * 색이 옅은 픽셀)을 빼고, 밝기 기준 상·하위를 잘라낸 뒤, 채널별 중앙값을 낸다.
  * 조명 편차 자체를 없애지는 못한다 — 그건 도메인의 근본 한계다(context.md §2).
  */
 
 /** 밝기 기준 상·하위에서 각각 잘라낼 비율 */
 const TRIM_RATIO = 0.2
+/**
+ * 번들거림(피부 표면 반사)으로 보는 기준 — 그 지점의 중앙값보다 L*이 이만큼 높고
+ * C*가 이 비율 아래인 픽셀. 반사는 밝아지면서 색이 옅어진다(흰 빛이 섞인다).
+ * 밝기만 보면 원래 밝은 피부를 버리게 되고, 30% 번들거림은 밝기 절사로 다 빠지지 않았다.
+ * 한계: 한 지점의 절반 넘게 번들거리면 중앙값 자체가 반사가 되어 걸러지지 않는다.
+ */
+const SPECULAR_LIGHTNESS_MARGIN = 8
+const SPECULAR_CHROMA_RATIO = 0.6
 /** 이 개수에 못 미치면 판정 근거로 삼지 않는다 */
 const MIN_SAMPLE_PIXELS = 12
 /** 알파값이 이 값 미만이면 표본에서 제외 */
@@ -66,6 +75,24 @@ function collectAround(image: ImageLike, point: Point, radius: number): Sample[]
   return collected
 }
 
+/** 한 지점의 표본에서 번들거림 픽셀을 뺀다 — 지점마다 조명이 달라 그 지점 안에서 비교한다 */
+function dropSpecular(samples: readonly Sample[]): Sample[] {
+  if (samples.length === 0) {
+    return []
+  }
+
+  const medianLightness = median(samples.map((sample) => sample.lab.l))
+  const medianChroma = median(samples.map((sample) => chroma(sample.lab)))
+
+  return samples.filter(
+    (sample) =>
+      !(
+        sample.lab.l > medianLightness + SPECULAR_LIGHTNESS_MARGIN &&
+        chroma(sample.lab) < medianChroma * SPECULAR_CHROMA_RATIO
+      ),
+  )
+}
+
 /** 밝기 기준으로 정렬해 상·하위를 잘라낸다 */
 function trimByLightness(samples: readonly Sample[]): Sample[] {
   const sorted = [...samples].sort((left, right) => left.lab.l - right.lab.l)
@@ -100,7 +127,7 @@ export function sampleSkinLab(
   points: readonly Point[],
   radius: number,
 ): SkinSample | null {
-  const samples = points.flatMap((point) => collectAround(image, point, radius))
+  const samples = points.flatMap((point) => dropSpecular(collectAround(image, point, radius)))
 
   if (samples.length < MIN_SAMPLE_PIXELS) {
     return null
@@ -109,7 +136,7 @@ export function sampleSkinLab(
   const used = trimByLightness(samples)
 
   return {
-    lab: averageLab(used.map((sample) => sample.lab)),
+    lab: medianLab(used.map((sample) => sample.lab)),
     // 잘림은 **판정에 쓴 픽셀** 기준으로 센다. 절사로 버린 픽셀은 판정에
     // 들어가지 않으므로 그것까지 세면 실제보다 나쁘게 나온다.
     clippedRatio: used.filter((sample) => sample.clipped).length / used.length,

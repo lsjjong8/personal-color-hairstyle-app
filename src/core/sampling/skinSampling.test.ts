@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { sampleSkinLab } from './skinSampling'
-import { srgbToLab } from '../color/lab'
+import { chroma, srgbToLab } from '../color/lab'
 import type { ImageLike, Rgb } from '../types'
 
 /** 단색 합성 이미지 */
@@ -110,6 +110,64 @@ describe('sampleSkinLab', () => {
     paint(image, 19, 18, { r: 255, g: 255, b: 255 })
 
     expect(sampleSkinLab(image, centerPoints, 4)?.clippedRatio).toBe(0)
+  })
+
+  test('표본의 30%가 번들거려도(흰 빛이 섞임) 피부색이 L* · C* 1 안에 머문다', () => {
+    // 번들거림은 밝기 상위 20% 절사로는 다 빠지지 않는다 — 30%면 C*가 선명/탁함 경계(±2)에 닿을 만큼 움직였다
+    const image = solidImage(40, 40, skinColor)
+    const shine: Rgb = { r: 247, g: 236, b: 229 } // 피부색에 흰 빛을 60% 섞은 색
+    let painted = 0
+    for (let y = 16; y <= 24 && painted < 24; y += 1) {
+      for (let x = 16; x <= 24 && painted < 24; x += 1) {
+        paint(image, x, y, shine)
+        painted += 1
+      }
+    }
+    const expected = srgbToLab(skinColor)
+
+    const result = sampleSkinLab(image, centerPoints, 4)
+
+    expect(result).not.toBeNull()
+    expect(Math.abs(result!.lab.l - expected.l)).toBeLessThan(1)
+    expect(Math.abs(chroma(result!.lab) - chroma(expected))).toBeLessThan(1)
+  })
+
+  test('강한 번들거림이 넓게 퍼져 중앙값만으로 못 막을 때도 지점 안에서 걸러 낸다', () => {
+    // 강한 반사 44% + 약한 반사 11%: 밝기 절사와 중앙값만 쓰면 대표값이 약한 반사 쪽으로 밀린다.
+    // 지점 안에서 「주변보다 밝고 색이 옅은」 픽셀을 먼저 빼야 피부색이 남는다.
+    const image = solidImage(40, 40, skinColor)
+    const weakShine: Rgb = { r: 230, g: 191, b: 166 } // 흰 빛 15%
+    const strongShine: Rgb = { r: 250, g: 240, b: 234 } // 흰 빛 70%
+    let index = 0
+    for (let y = 16; y <= 24; y += 1) {
+      for (let x = 16; x <= 24; x += 1) {
+        if (index >= 36 && index < 45) paint(image, x, y, weakShine)
+        if (index >= 45) paint(image, x, y, strongShine)
+        index += 1
+      }
+    }
+    const expected = srgbToLab(skinColor)
+
+    const result = sampleSkinLab(image, centerPoints, 4)
+
+    expect(result).not.toBeNull()
+    expect(Math.abs(result!.lab.l - expected.l)).toBeLessThan(1)
+  })
+
+  test('번들거림이 없는 밝은 피부는 버리지 않는다', () => {
+    // 빛을 더 받은 피부는 밝아지면서 색도 함께 진해진다 — 반사로 오인하면 밝은 쪽 볼이 통째로 빠진다
+    const image = solidImage(40, 40, skinColor)
+    const litSkin: Rgb = { r: 245, g: 196, b: 163 } // 같은 피부에 빛만 더
+    for (let y = 16; y <= 24; y += 1) {
+      for (let x = 20; x <= 24; x += 1) paint(image, x, y, litSkin)
+    }
+    const lit = srgbToLab(litSkin)
+    const base = srgbToLab(skinColor)
+
+    const result = sampleSkinLab(image, centerPoints, 4)
+
+    // 밝은 피부가 절반 넘게(45/81) 남아 있으면 대표 명도가 밝은 쪽에 놓인다
+    expect(result!.lab.l).toBeGreaterThan((lit.l + base.l) / 2)
   })
 
   test('완전 투명 픽셀은 표본에서 제외한다', () => {

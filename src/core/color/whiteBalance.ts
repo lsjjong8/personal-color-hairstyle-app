@@ -45,6 +45,18 @@ const MIN_REFERENCE_LUMA = 90
 const MAX_REFERENCE_LUMA = 250
 /** 한 채널이라도 이 값 이상이면 클리핑으로 본다 */
 const CLIPPED_CHANNEL = 253
+/**
+ * 반사가 섞인 눈과 깨끗한 눈의 기준 밝기가 이 비율보다 더 다르면 깨끗한 눈만 쓴다.
+ * 반사는 가장 밝고 무채색이라 후보로 먼저 뽑힌다 — 2026-12-24 합성 실측에서 한쪽 눈
+ * 면적 5% 반사로 피부 L*이 5.5 내려가 명도 판정이 한 칸 바뀌었다.
+ */
+const EYE_MISMATCH_TOLERANCE = 0.05
+/**
+ * 최종 기준의 상대 채도가 이보다 높으면 흰자가 아니다 — 보정을 포기한다.
+ * 잘린 흰자를 빼고 나면 눈꺼풀 피부만 남을 수 있다(실측 눈꺼풀 0.275, 흰자 0.06~0.16).
+ * 강한 전구색 조명 아래 흰자는 합성 실측 0.23이라 그보다 조금 높게 잡았다.
+ */
+const MAX_REFERENCE_SATURATION = 0.25
 /** 채널 배율 상·하한 — 극단 보정으로 색이 무너지는 것을 막는다 */
 const MIN_GAIN = 0.6
 const MAX_GAIN = 1.7
@@ -60,6 +72,46 @@ function clampGain(value: number): number {
 }
 
 type Candidate = { r: number; g: number; b: number; luma: number; saturation: number }
+
+function isClipped(pixel: Candidate): boolean {
+  return Math.max(pixel.r, pixel.g, pixel.b) >= CLIPPED_CHANNEL
+}
+
+function meanLuma(pixels: readonly Candidate[]): number {
+  return pixels.reduce((sum, pixel) => sum + pixel.luma, 0) / pixels.length
+}
+
+/** 눈 하나에서 고른 흰자 후보 — 잘린(반사) 픽셀이 있었는지, 흰자 전체가 날아갔는지 */
+type EyePick = { picked: Candidate[]; hadClipped: boolean; blown: boolean }
+
+/**
+ * 눈 하나에서 흰자 후보를 고른다.
+ *
+ * 잘린 픽셀은 원래 색을 알 수 없으니 뺀다(반사). 다만 잘린 픽셀이 밝은 쪽 몫을
+ * 전부 차지하면 반사가 아니라 흰자 자체가 날아간 것이다 — 그때 남은 픽셀은 눈꺼풀
+ * 피부라 기준으로 삼으면 안 된다.
+ */
+function pickFromEye(inRegion: readonly Candidate[]): EyePick {
+  const clippedCount = inRegion.filter(isClipped).length
+  const brightCount = Math.max(4, Math.round(inRegion.length * BRIGHT_FRACTION))
+
+  if (clippedCount >= brightCount) {
+    return { picked: [], hadClipped: true, blown: true }
+  }
+
+  // 밝은 쪽을 먼저 남기고(흰자는 눈에서 밝다), 그중 가장 무채색인 것을 고른다
+  const usable = inRegion.filter((pixel) => !isClipped(pixel))
+  usable.sort((left, right) => right.luma - left.luma)
+  const bright = usable.slice(0, Math.max(4, Math.round(usable.length * BRIGHT_FRACTION)))
+
+  bright.sort((left, right) => left.saturation - right.saturation)
+
+  return {
+    picked: bright.slice(0, Math.max(4, Math.round(bright.length * NEUTRAL_FRACTION))),
+    hadClipped: clippedCount > 0,
+    blown: false,
+  }
+}
 
 /** 상대 채도 — 밝기에 좌우되지 않도록 평균으로 나눈다 */
 function relativeSaturation(r: number, g: number, b: number): number {
@@ -125,21 +177,25 @@ export function estimateNeutralReference(
   image: ImageLike,
   regions: readonly (readonly Point[])[],
 ): Rgb | null {
-  const candidates: Candidate[] = []
+  const eyes = regions
+    .map((region) => collectRegion(image, region))
+    .filter((inRegion) => inRegion.length > 0)
+    .map(pickFromEye)
+    .filter((eye) => !eye.blown && eye.picked.length > 0)
 
-  for (const region of regions) {
-    const inRegion = collectRegion(image, region)
+  let candidates = eyes.flatMap((eye) => eye.picked)
 
-    if (inRegion.length === 0) {
-      continue
-    }
+  // 반사가 섞인 눈이 깨끗한 눈과 어긋나면 깨끗한 눈만 쓴다.
+  // 반사 없이 밝기만 다르면(옆빛) 두 눈을 함께 쓴다 — 어느 쪽이 맞는지 알 수 없다.
+  const clean = eyes.filter((eye) => !eye.hadClipped).flatMap((eye) => eye.picked)
+  const glared = eyes.filter((eye) => eye.hadClipped).flatMap((eye) => eye.picked)
 
-    // 밝은 쪽을 먼저 남기고(흰자는 눈에서 밝다), 그중 가장 무채색인 것을 고른다
-    inRegion.sort((left, right) => right.luma - left.luma)
-    const bright = inRegion.slice(0, Math.max(4, Math.round(inRegion.length * BRIGHT_FRACTION)))
-
-    bright.sort((left, right) => left.saturation - right.saturation)
-    candidates.push(...bright.slice(0, Math.max(4, Math.round(bright.length * NEUTRAL_FRACTION))))
+  if (
+    clean.length >= MIN_REFERENCE_PIXELS &&
+    glared.length > 0 &&
+    Math.abs(meanLuma(glared) / meanLuma(clean) - 1) > EYE_MISMATCH_TOLERANCE
+  ) {
+    candidates = clean
   }
 
   if (candidates.length < MIN_REFERENCE_PIXELS) {
@@ -161,6 +217,10 @@ export function estimateNeutralReference(
   }
 
   if (Math.max(reference.r, reference.g, reference.b) >= CLIPPED_CHANNEL) {
+    return null
+  }
+
+  if (relativeSaturation(reference.r, reference.g, reference.b) > MAX_REFERENCE_SATURATION) {
     return null
   }
 

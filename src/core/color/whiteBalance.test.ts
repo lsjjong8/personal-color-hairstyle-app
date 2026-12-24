@@ -163,6 +163,107 @@ describe('applyWhiteBalance', () => {
     expect(estimateNeutralReference(blown, REGION)).toBeNull()
   })
 
+  /**
+   * 한쪽 눈에만 빛 반사가 있는 사진(2026-12-24 PO 실기기 확인에서 나온 경우).
+   * 반사 픽셀은 가장 밝고 가장 무채색이라 흰자 후보로 먼저 뽑혀 기준을 밝게 끌어올린다.
+   * 그러면 노출 보정이 얼굴을 어둡게 만들어 명도 판정이 한두 칸 내려간다.
+   */
+  describe('한쪽 눈에만 반사가 있어도 기준이 흔들리지 않는다', () => {
+    const SKIN: Rgb = { r: 150, g: 110, b: 95 } // 채도가 높아 흰자 후보에서 빠진다
+    const SCLERA: Rgb = { r: 200, g: 198, b: 195 }
+    const EYES = [
+      [{ x: 4, y: 4 }, { x: 13, y: 13 }],
+      [{ x: 24, y: 4 }, { x: 33, y: 13 }],
+    ]
+
+    function twoEyes(left: Rgb, right: Rgb): ImageLike {
+      const image = imageWith(SKIN, left, { x: 4, y: 4, size: 10 })
+
+      for (let y = 4; y < 14; y += 1) {
+        for (let x = 24; x < 34; x += 1) {
+          paintPixel(image, x, y, right)
+        }
+      }
+
+      return image
+    }
+
+    function paintPixel(image: ImageLike, x: number, y: number, color: Rgb): void {
+      const i = (y * image.width + x) * 4
+      image.data[i] = color.r
+      image.data[i + 1] = color.g
+      image.data[i + 2] = color.b
+    }
+
+    const lumaOf = (c: Rgb) => c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+
+    test('왼쪽 눈 면적의 10%가 잘린 반사(255)여도 기준 밝기가 3% 안에 머문다', () => {
+      const clean = estimateNeutralReference(twoEyes(SCLERA, SCLERA), EYES)
+      const glared = twoEyes(SCLERA, SCLERA)
+      for (let x = 4; x < 14; x += 1) paintPixel(glared, x, 4, { r: 255, g: 255, b: 255 })
+
+      const reference = estimateNeutralReference(glared, EYES)
+
+      expect(clean).not.toBeNull()
+      expect(reference).not.toBeNull()
+      expect(Math.abs(lumaOf(reference!) / lumaOf(clean!) - 1)).toBeLessThan(0.03)
+    })
+
+    test('잘린 반사 둘레의 밝은 번짐(245)까지 있어도 반사 없는 눈을 기준으로 삼는다', () => {
+      const clean = estimateNeutralReference(twoEyes(SCLERA, SCLERA), EYES)
+      const glared = twoEyes(SCLERA, SCLERA)
+      for (let x = 4; x < 14; x += 1) {
+        paintPixel(glared, x, 4, { r: 255, g: 255, b: 255 })
+        paintPixel(glared, x, 5, { r: 245, g: 245, b: 245 })
+      }
+
+      const reference = estimateNeutralReference(glared, EYES)
+
+      expect(reference).not.toBeNull()
+      expect(Math.abs(lumaOf(reference!) / lumaOf(clean!) - 1)).toBeLessThan(0.03)
+    })
+
+    test('두 눈 모두 면적의 30%가 반사여도 남은 흰자로 기준을 낸다', () => {
+      // 흰자가 남아 있는데 「날아갔다」고 보고 보정을 건너뛰면 원본 색 그대로 판정이 나간다
+      const clean = estimateNeutralReference(twoEyes(SCLERA, SCLERA), EYES)
+      const glared = twoEyes(SCLERA, SCLERA)
+      for (let y = 4; y < 7; y += 1) {
+        for (let x = 4; x < 14; x += 1) paintPixel(glared, x, y, { r: 255, g: 255, b: 255 })
+        for (let x = 24; x < 34; x += 1) paintPixel(glared, x, y, { r: 255, g: 255, b: 255 })
+      }
+
+      const reference = estimateNeutralReference(glared, EYES)
+
+      expect(reference).not.toBeNull()
+      expect(Math.abs(lumaOf(reference!) / lumaOf(clean!) - 1)).toBeLessThan(0.03)
+    })
+
+    test.each([0.4, 0.3])(
+      '흰자가 영역의 %s만큼 통째로 날아가면 눈꺼풀 피부를 기준으로 삼지 않는다',
+      (share) => {
+        // 눈꺼풀 실측색(상대 채도 0.275)은 채도 상한 0.35를 통과한다. 잘린 흰자만 빼면
+        // 이 피부가 기준이 되어, 피부를 회색으로 만드는 보정이 걸리고 색이 파랗게 밀린다.
+        const eyelid: Rgb = { r: 154, g: 129, b: 117 }
+        const size = Math.round(Math.sqrt(121 * share))
+        const image = imageWith(eyelid, { r: 255, g: 255, b: 252 }, { x: 4, y: 4, size })
+
+        expect(estimateNeutralReference(image, REGION)).toBeNull()
+      },
+    )
+
+    test('반사 없이 두 눈 밝기만 다르면 지금처럼 두 눈을 함께 쓴다', () => {
+      // 옆에서 오는 빛은 반사가 아니다 — 한쪽을 버리면 기준이 한쪽으로 치우친다
+      const left: Rgb = { r: 210, g: 208, b: 205 }
+      const right: Rgb = { r: 180, g: 178, b: 175 }
+
+      const reference = estimateNeutralReference(twoEyes(left, right), EYES)
+
+      expect(reference).not.toBeNull()
+      expect(lumaOf(reference!)).toBeGreaterThan(lumaOf(right) + 5)
+      expect(lumaOf(reference!)).toBeLessThan(lumaOf(left) - 5)
+    })
+  })
+
   test('원본 이미지를 바꾸지 않는다', () => {
     const image = imageWith({ r: 200, g: 160, b: 130 }, { r: 240, g: 220, b: 190 }, PATCH)
     const before = image.data[0]

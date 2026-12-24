@@ -98,20 +98,27 @@ export function ita(lab: Lab): number {
   return Math.atan((lab.l - 50) / lab.b) * DEG_PER_RAD
 }
 
-/** Lab 값들의 산술 평균 */
-export function averageLab(values: readonly Lab[]): Lab {
+/** 정렬된 수의 가운데 값(짝수 개면 가운데 두 값의 평균) */
+export function median(values: readonly number[]): number {
   if (values.length === 0) {
-    throw new Error('averageLab: 빈 배열은 평균을 낼 수 없다')
+    throw new Error('median: 빈 배열은 가운데 값이 없다')
   }
 
-  const sum = values.reduce(
-    (acc, lab) => ({ l: acc.l + lab.l, a: acc.a + lab.a, b: acc.b + lab.b }),
-    { l: 0, a: 0, b: 0 },
-  )
+  const sorted = [...values].sort((left, right) => left - right)
+  const middle = Math.floor(sorted.length / 2)
 
+  return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
+}
+
+/**
+ * Lab 값들의 채널별 중앙값.
+ *
+ * 평균은 반사 · 그림자 몇 픽셀에 끌려간다. 중앙값은 그런 픽셀이 섞여도 덜 움직이고, 움직이는 폭에 상한이 있다.
+ */
+export function medianLab(values: readonly Lab[]): Lab {
   return {
-    l: sum.l / values.length,
-    a: sum.a / values.length,
-    b: sum.b / values.length,
+    l: median(values.map((lab) => lab.l)),
+    a: median(values.map((lab) => lab.a)),
+    b: median(values.map((lab) => lab.b)),
   }
 }
