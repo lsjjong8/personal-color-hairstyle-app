@@ -138,6 +138,11 @@ export type LightingEvidence = LightingCorrection & {
    * 사진에서 오히려 잘 난다.
    */
   clippedRatio: number
+  /**
+   * 왼쪽 볼과 오른쪽 볼의 L* 중앙값 차(0~100). 옆에서 오는 빛은 보정으로
+   * 걷어낼 수 없고, 두 볼을 섞은 대표값에서는 보이지 않아 따로 남긴다.
+   */
+  sideLightnessGap: number
 }
 
 export interface AnalysisSuccess {

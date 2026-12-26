@@ -61,6 +61,7 @@ export interface UiText {
     analyzing: string
     retake: string
     neutralNotice: string
+    lightingWarning: string
     sectionPalette: string
     sectionHairColors: string
     faceShapePrefix: string
@@ -74,6 +75,7 @@ export interface UiText {
     evidenceLighting: string
     evidenceReferenceLuma: string
     evidenceClipped: string
+    evidenceSideGap: string
     applied: string
     skipped: string
     none: string
@@ -151,6 +153,8 @@ export const UI_TEXT: Record<Locale, UiText> = {
       retake: '다시 찍기',
       neutralNotice:
         '웜과 쿨의 경계에 가깝습니다. 진단사에 따라 다르게 볼 수 있는 유형입니다.',
+      lightingWarning:
+        '조명이 고르지 않거나 너무 밝거나 어두워 결과가 흔들릴 수 있습니다. 빛이 얼굴 전체에 고르게 닿는 곳에서 다시 찍어 보세요.',
       sectionPalette: '어울리는 색',
       sectionHairColors: '염색해 본다면',
       faceShapePrefix: '얼굴형',
@@ -164,6 +168,7 @@ export const UI_TEXT: Record<Locale, UiText> = {
       evidenceLighting: '조명 보정',
       evidenceReferenceLuma: '기준 밝기 (0~255)',
       evidenceClipped: '잘린 픽셀',
+      evidenceSideGap: '좌우 볼 밝기 차 (L*)',
       applied: '적용됨',
       skipped: '건너뜀',
       none: '없음',
@@ -222,6 +227,8 @@ export const UI_TEXT: Record<Locale, UiText> = {
       retake: 'Take another',
       neutralNotice:
         'You sit close to the warm–cool border. Analysts may read this type differently.',
+      lightingWarning:
+        'Uneven, too bright, or too dim lighting may have thrown off this result. Try again where light falls evenly on your whole face.',
       sectionPalette: 'Colors that suit you',
       sectionHairColors: 'If you dye your hair',
       faceShapePrefix: 'Face shape',
@@ -235,6 +242,7 @@ export const UI_TEXT: Record<Locale, UiText> = {
       evidenceLighting: 'Lighting correction',
       evidenceReferenceLuma: 'Reference luma (0-255)',
       evidenceClipped: 'Clipped pixels',
+      evidenceSideGap: 'Left–right cheek lightness gap (L*)',
       applied: 'Applied',
       skipped: 'Skipped',
       none: 'None',

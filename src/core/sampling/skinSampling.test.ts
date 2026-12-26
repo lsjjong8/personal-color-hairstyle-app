@@ -170,6 +170,47 @@ describe('sampleSkinLab', () => {
     expect(result!.lab.l).toBeGreaterThan((lit.l + base.l) / 2)
   })
 
+  test('좌우 볼이 같은 밝기면 좌우 밝기 차가 0이다', () => {
+    const image = solidImage(60, 40, skinColor)
+
+    const result = sampleSkinLab(image, [{ x: 12, y: 20 }, { x: 48, y: 20 }], 4)
+
+    expect(result?.sideLightnessGap).toBeCloseTo(0, 5)
+  })
+
+  test('한쪽 볼에만 그늘이 지면 두 볼 L*의 차를 좌우 밝기 차로 낸다', () => {
+    // 옆에서 오는 빛 — 판정은 두 볼을 한 더미로 섞어 쓰므로 이 차이가 대표값에서는 사라진다
+    const image = solidImage(60, 40, skinColor)
+    const shaded: Rgb = { r: 150, g: 117, b: 96 } // 같은 피부가 그늘에서 어두워진 색
+    for (let y = 0; y < 40; y += 1) {
+      for (let x = 0; x < 30; x += 1) paint(image, x, y, shaded)
+    }
+    const gap = srgbToLab(skinColor).l - srgbToLab(shaded).l
+
+    const result = sampleSkinLab(image, [{ x: 12, y: 20 }, { x: 48, y: 20 }], 4)
+
+    expect(result?.sideLightnessGap).toBeCloseTo(gap, 5)
+  })
+
+  test('좌우가 바뀌어도 좌우 밝기 차는 같은 크기다', () => {
+    const image = solidImage(60, 40, skinColor)
+    const shaded: Rgb = { r: 150, g: 117, b: 96 }
+    for (let y = 0; y < 40; y += 1) {
+      for (let x = 30; x < 60; x += 1) paint(image, x, y, shaded)
+    }
+    const gap = srgbToLab(skinColor).l - srgbToLab(shaded).l
+
+    const result = sampleSkinLab(image, [{ x: 12, y: 20 }, { x: 48, y: 20 }], 4)
+
+    expect(result?.sideLightnessGap).toBeCloseTo(gap, 5)
+  })
+
+  test('지점이 한쪽에만 있으면 좌우 밝기 차를 0으로 둔다', () => {
+    const image = solidImage(40, 40, skinColor)
+
+    expect(sampleSkinLab(image, centerPoints, 4)?.sideLightnessGap).toBe(0)
+  })
+
   test('완전 투명 픽셀은 표본에서 제외한다', () => {
     const image = solidImage(40, 40, skinColor)
 

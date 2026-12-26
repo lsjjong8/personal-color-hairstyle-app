@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FACE_SHAPE_GUIDE } from '../../core/guide/faceShapeGuide'
 import { TONE_GUIDE } from '../../core/guide/toneGuide'
+import { shouldWarnLighting } from '../../core/rules/lightingWarning'
 import type { AnalysisSuccess } from '../../core/types'
 import { FACE_SHAPE_LABEL, TONE12_LABEL } from '../../i18n/labels'
 import type { Locale } from '../../i18n/locale'
@@ -67,6 +68,12 @@ export function ResultCard({ result, locale, t }: ResultCardProps) {
 
   return (
     <section className="result">
+      {/* 결과보다 먼저 읽히게 둔다 — 다시 찍을지 정한 뒤 결과를 본다.
+          카드 PNG에는 넣지 않는다(이 사진 한 장에 대한 안내라 공유물에 남길 것이 아니다) */}
+      {shouldWarnLighting(lighting) && (
+        <p className="notice">{t.result.lightingWarning}</p>
+      )}
+
       <p className="tone">{toneLabel}</p>
       <p className="lead">{toneGuide.oneLiner}</p>
 
@@ -143,6 +150,9 @@ export function ResultCard({ result, locale, t }: ResultCardProps) {
               밝은 피부 채널이 255에서 멈춘다. "적용됨"만으로는 못 거른다 */}
           <dt>{t.result.evidenceClipped}</dt>
           <dd>{`${Math.round(lighting.clippedRatio * 100)}%`}</dd>
+          {/* 조명 경고 기준을 실사진으로 다시 그을 때 옮겨 적을 값 */}
+          <dt>{t.result.evidenceSideGap}</dt>
+          <dd>{lighting.sideLightnessGap.toFixed(1)}</dd>
         </dl>
       </details>
     </section>

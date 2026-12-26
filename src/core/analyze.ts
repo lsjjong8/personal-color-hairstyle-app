@@ -82,7 +82,11 @@ export function analyzeFromFace(image: ImageLike, face: FaceLandmarkSet): Analys
     faceShape: judgeFaceShape(face.metrics),
     // 잘림은 보정을 적용한 **뒤에** 생기므로 표본을 뽑고 나서야 알 수 있다.
     // 그래서 보정 사실과 잘림 비율을 여기서 합친다.
-    lighting: { ...corrected.correction, clippedRatio: skin.clippedRatio },
+    lighting: {
+      ...corrected.correction,
+      clippedRatio: skin.clippedRatio,
+      sideLightnessGap: skin.sideLightnessGap,
+    },
   }
 }
 

@@ -251,6 +251,24 @@ describe('조명 보정 근거', () => {
     expect(result.lighting.clippedRatio).toBe(0)
   })
 
+  test('한쪽 볼에만 그늘이 지면 좌우 밝기 차를 조명 근거에 남긴다', () => {
+    const image = solidImage(120, 120, { r: 225, g: 180, b: 150 })
+    for (let y = 0; y < 120; y += 1) {
+      for (let x = 0; x < 60; x += 1) {
+        const index = (y * 120 + x) * 4
+        image.data[index] = 150
+        image.data[index + 1] = 117
+        image.data[index + 2] = 96
+      }
+    }
+
+    const result = analyzeFromFace(image, face)
+
+    if (!result.ok) throw new Error(`분석 실패: ${result.reason}`)
+
+    expect(result.lighting.sideLightnessGap).toBeGreaterThan(10)
+  })
+
   test('기준 밝기가 사진의 노출을 따라 움직인다 — 재보정에 쓸 수 있는 값인지', () => {
     const bright = analyzeFromFace(faceImage(NORMAL_SKIN, NORMAL_SCLERA), face)
     const dark = analyzeFromFace(

@@ -40,7 +40,7 @@ function success(tone12: AnalysisSuccess['personalColor']['tone12']): AnalysisSu
       shape: '계란형',
       evidence: { lengthRatio: 1.42, jawToForehead: 0.85, jawToCheekbone: 0.8 },
     },
-    lighting: { applied: true, referenceLuma: 232, clippedRatio: 0 },
+    lighting: { applied: true, referenceLuma: 232, clippedRatio: 0, sideLightnessGap: 0 },
   }
 }
 

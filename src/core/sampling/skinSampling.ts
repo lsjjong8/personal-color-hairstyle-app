@@ -116,6 +116,32 @@ export interface SkinSample {
    * 눈으로는 구분되지 않는다.
    */
   clippedRatio: number
+  /**
+   * 왼쪽 지점들과 오른쪽 지점들의 L* 중앙값 차(절댓값, 0~100).
+   *
+   * 대표값은 두 볼을 한 더미로 섞어 내므로 옆에서 오는 빛이 만든 좌우 차이가
+   * 대표값에서는 보이지 않는다. 그 차이를 따로 남겨 조명 경고가 쓴다.
+   * 지점이 한쪽에만 있으면 비교할 짝이 없어 0이다.
+   */
+  sideLightnessGap: number
+}
+
+/**
+ * 지점을 x좌표 평균 기준으로 왼쪽·오른쪽으로 나눠 두 쪽 L* 중앙값의 차를 낸다.
+ * 표본 지점의 순서에 기대지 않으려고 좌표로 가른다.
+ */
+function lightnessGapBetweenSides(perPoint: readonly { x: number; samples: Sample[] }[]): number {
+  const centerX = perPoint.reduce((sum, entry) => sum + entry.x, 0) / perPoint.length
+  const left = perPoint.filter((entry) => entry.x < centerX).flatMap((entry) => entry.samples)
+  const right = perPoint.filter((entry) => entry.x >= centerX).flatMap((entry) => entry.samples)
+
+  if (left.length === 0 || right.length === 0) {
+    return 0
+  }
+
+  const lightness = (samples: readonly Sample[]): number => median(samples.map((sample) => sample.lab.l))
+
+  return Math.abs(lightness(left) - lightness(right))
 }
 
 /**
@@ -127,7 +153,11 @@ export function sampleSkinLab(
   points: readonly Point[],
   radius: number,
 ): SkinSample | null {
-  const samples = points.flatMap((point) => dropSpecular(collectAround(image, point, radius)))
+  const perPoint = points.map((point) => ({
+    x: point.x,
+    samples: dropSpecular(collectAround(image, point, radius)),
+  }))
+  const samples = perPoint.flatMap((entry) => entry.samples)
 
   if (samples.length < MIN_SAMPLE_PIXELS) {
     return null
@@ -140,5 +170,6 @@ export function sampleSkinLab(
     // 잘림은 **판정에 쓴 픽셀** 기준으로 센다. 절사로 버린 픽셀은 판정에
     // 들어가지 않으므로 그것까지 세면 실제보다 나쁘게 나온다.
     clippedRatio: used.filter((sample) => sample.clipped).length / used.length,
+    sideLightnessGap: lightnessGapBetweenSides(perPoint),
   }
 }

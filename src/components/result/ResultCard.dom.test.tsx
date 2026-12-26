@@ -72,7 +72,7 @@ function 근거펼치기(): void {
 
 describe('ResultCard 판정 근거', () => {
   test('보정이 걸린 사진은 적용 표시와 기준 밝기를 보여준다', () => {
-    render(<ResultCard locale="ko" t={t} result={result({ applied: true, referenceLuma: 225.3, clippedRatio: 0 })} />)
+    render(<ResultCard locale="ko" t={t} result={result({ applied: true, referenceLuma: 225.3, clippedRatio: 0, sideLightnessGap: 0 })} />)
     근거펼치기()
 
     expect(근거값('조명 보정')).toBe('적용됨')
@@ -82,7 +82,7 @@ describe('ResultCard 판정 근거', () => {
 
   test('보정을 건너뛴 사진은 그 사실을 보여준다 — 밝기 자리는 낱말로 채운다', () => {
     render(
-      <ResultCard locale="ko" t={t} result={result({ applied: false, referenceLuma: null, clippedRatio: 0 })} />,
+      <ResultCard locale="ko" t={t} result={result({ applied: false, referenceLuma: null, clippedRatio: 0, sideLightnessGap: 0 })} />,
     )
     근거펼치기()
 
@@ -94,13 +94,61 @@ describe('ResultCard 판정 근거', () => {
 
   test('잘린 사진은 보정이 적용됐어도 그 비율을 보여준다', () => {
     render(
-      <ResultCard locale="ko" t={t} result={result({ applied: true, referenceLuma: 137.3, clippedRatio: 0.42 })} />,
+      <ResultCard locale="ko" t={t} result={result({ applied: true, referenceLuma: 137.3, clippedRatio: 0.42, sideLightnessGap: 0 })} />,
     )
     근거펼치기()
 
     // "적용됨"이 곧 "믿을 수 있다"가 아니라는 것이 이 줄의 존재 이유다
     expect(근거값('조명 보정')).toBe('적용됨')
     expect(근거값('잘린 픽셀')).toBe('42%')
+  })
+})
+
+describe('ResultCard 조명 경고', () => {
+  const steady = { applied: true, referenceLuma: 225, clippedRatio: 0, sideLightnessGap: 2 } as const
+
+  function 경고(): HTMLElement | null {
+    return screen.queryByText(t.result.lightingWarning)
+  }
+
+  test('조명이 고른 사진에는 경고가 없다', () => {
+    render(<ResultCard locale="ko" t={t} result={result(steady)} />)
+
+    expect(경고()).toBeNull()
+  })
+
+  test('한쪽 볼이 크게 어두우면 결과 위에 경고 한 줄을 띄운다', () => {
+    render(<ResultCard locale="ko" t={t} result={result({ ...steady, sideLightnessGap: 14 })} />)
+
+    const 경고문 = 경고()
+    expect(경고문).toBeTruthy()
+    // 결과(타입 이름)보다 먼저 읽히는 자리에 있어야 다시 찍을지 판단한 뒤 결과를 본다
+    const 타입 = screen.getByText('봄 웜')
+    expect(경고문!.compareDocumentPosition(타입) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  test('보정을 건너뛴 사진에도 경고를 띄우고 결과는 그대로 보여 준다', () => {
+    render(
+      <ResultCard locale="ko" t={t} result={result({ ...steady, applied: false, referenceLuma: null })} />,
+    )
+
+    expect(경고()).toBeTruthy()
+    expect(screen.getByText('봄 웜')).toBeTruthy()
+  })
+
+  test('영어 화면에서는 영어 경고를 띄운다', () => {
+    const en = UI_TEXT.en
+    render(<ResultCard locale="en" t={en} result={result({ ...steady, clippedRatio: 0.3 })} />)
+
+    expect(screen.getByText(en.result.lightingWarning)).toBeTruthy()
+    expect(screen.queryByText(t.result.lightingWarning)).toBeNull()
+  })
+
+  test('판정 근거에 좌우 볼 밝기 차를 보여 준다', () => {
+    render(<ResultCard locale="ko" t={t} result={result({ ...steady, sideLightnessGap: 7.26 })} />)
+    근거펼치기()
+
+    expect(근거값(t.result.evidenceSideGap)).toBe('7.3')
   })
 })
 
@@ -125,7 +173,7 @@ describe('ResultCard 저장 버튼', () => {
     vi.mocked(saveCardPng).mockReset()
   })
 
-  const 결과 = result({ applied: true, referenceLuma: 200, clippedRatio: 0 })
+  const 결과 = result({ applied: true, referenceLuma: 200, clippedRatio: 0, sideLightnessGap: 0 })
 
   test('저장 중에는 버튼이 비활성이고, 성공하면 다시 활성화되며 경고가 없다', async () => {
     // 비활성이 없으면 연타로 같은 파일이 여러 번 내려받아진다
@@ -175,7 +223,7 @@ describe('ResultCard 저장 버튼', () => {
 
 describe('ResultCard 중립 언더톤 안내', () => {
   function 언더톤(undertone: 'warm' | 'cool' | 'neutral'): AnalysisSuccess {
-    const base = result({ applied: true, referenceLuma: 200, clippedRatio: 0 })
+    const base = result({ applied: true, referenceLuma: 200, clippedRatio: 0, sideLightnessGap: 0 })
 
     return { ...base, personalColor: { ...base.personalColor, undertone } }
   }
