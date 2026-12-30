@@ -13,13 +13,13 @@ import { describe, expect, test } from 'vitest'
 // 앱 코드의 타입 설정에 node 타입이 없으므로 fs 대신 Vite의 glob로 목록(키)만 읽는다.
 // `/`로 시작하는 패턴은 저장소 루트 기준이다. 설치물 · 빌드 산출물 · wasm 복사본(모두 무시 목록)은 뺀다.
 // glob 패턴은 대소문자를 가리므로 전부 모은 뒤 확장자를 정규식으로 거른다. 내용은 읽지 않는다.
-// 한계: 이름이 `.`으로 시작하는 파일과 폴더는 glob이 기본으로 건너뛴다.
-const files = import.meta.glob([
-  '/**/*',
-  '!/node_modules/**',
-  '!/dist/**',
-  '!/public/wasm/**',
-])
+// glob은 기본으로 이름이 `.`으로 시작하는 파일과 폴더를 건너뛰어 `.github/x.jpg` 같은 경로가 빠진다.
+// `exhaustive: true`는 그것까지 훑는다(기본 node_modules 제외도 꺼지므로 아래에서 직접 뺀다).
+// 무시 목록의 `.claude/` 같은 로컬 폴더도 훑으므로, 거기 이미지가 있으면 로컬에서만 실패한다.
+const files = import.meta.glob(
+  ['/**/*', '!/.git/**', '!/node_modules/**', '!/dist/**', '!/public/wasm/**'],
+  { exhaustive: true },
+)
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|heic|heif|avif|bmp)$/i
 
 // hero.png는 쓰이지 않지만 파일 삭제는 저장소 주인이 정할 일이라 일단 허용한다.
